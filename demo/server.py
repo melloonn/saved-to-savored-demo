@@ -26,7 +26,7 @@ from integrations import ai_recommend, calendar_busy, place_details
 from planner import propose, release_info, validate_preferences
 from records import collection_identity, same_place, update_feedback, validate_restaurant
 from seed import RESTAURANTS, DEFAULT_PREFS
-from case_studies import CASES
+from demo_catalog import PUBLIC_CATALOG
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "frontend" / "dist"
@@ -98,13 +98,19 @@ def init_db():
                     db.execute("INSERT INTO restaurants(data) VALUES (?)", (encode(item),))
             db.execute("INSERT INTO settings VALUES ('demo_v3', 'true')")
         if os.getenv("MEAL_CASE_DEMO") == "1" and not db.execute(
-            "SELECT 1 FROM settings WHERE key='case_demo_v1'"
+            "SELECT 1 FROM settings WHERE key='case_demo_v2'"
         ).fetchone():
-            for entry in CASES:
+            existing = {r["name"]: r["id"] for r in _rows(db, "restaurants")
+                        if r.get("demo") and r.get("case_study")}
+            for entry in PUBLIC_CATALOG:
                 item = {**entry, "demo": True, "case_price": entry["price"] is not None,
                         "saved_at": now().date().isoformat()}
-                db.execute("INSERT INTO restaurants(data) VALUES (?)", (encode(item),))
-            db.execute("INSERT INTO settings VALUES ('case_demo_v1', 'true')")
+                rid = existing.get(item["name"])
+                if rid is None:
+                    db.execute("INSERT INTO restaurants(data) VALUES (?)", (encode(item),))
+                else:
+                    db.execute("UPDATE restaurants SET data=? WHERE id=?", (encode(item), rid))
+            db.execute("INSERT INTO settings VALUES ('case_demo_v2', 'true')")
     DB.chmod(0o600)
 
 

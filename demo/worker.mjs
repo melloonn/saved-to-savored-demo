@@ -1,6 +1,6 @@
 import {loadPyodide} from 'https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.mjs'
 
-const modules = ['core','server','records','case_studies','agent_engine','planner','seed','importer','integrations']
+const modules = ['core','server','records','case_studies','demo_catalog','agent_engine','planner','seed','importer','integrations']
 const writes = new Set(['/api/preferences','/api/feedback','/api/plans','/api/plan/status',
   '/api/check','/api/simulate','/api/notices/read','/api/restaurants','/api/import','/api/restaurant/update'])
 
@@ -9,7 +9,9 @@ async function start(database) {
   await py.loadPackage(['sqlite3','ssl','hashlib','lzma','tzdata'])
   py.FS.mkdir('/meal')
   await Promise.all(modules.map(async name => {
-    const response = await fetch(new URL(name+'.py',import.meta.url))
+    const url = new URL(name+'.py',import.meta.url)
+    url.search = new URL(import.meta.url).search
+    const response = await fetch(url)
     if (!response.ok) throw new Error('Application module missing: '+name)
     py.FS.writeFile('/meal/'+name+'.py',await response.text())
   }))
